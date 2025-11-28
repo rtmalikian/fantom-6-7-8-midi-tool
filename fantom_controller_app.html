@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fantom MIDI Controller (Electron)</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #222;
+            color: #eee;
+            padding: 20px;
+            margin: 0;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        
+        .panel {
+            background-color: #333;
+            border: 1px solid #555;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px 0;
+        }
+        
+        .panel h2 {
+            margin-top: 0;
+            color: #ff9900;
+            border-bottom: 1px solid #555;
+            padding-bottom: 5px;
+        }
+        
+        .control-group {
+            display: flex;
+            align-items: center;
+            margin: 10px 0;
+            padding: 5px;
+            background-color: #2a2a2a;
+            border-radius: 4px;
+        }
+        
+        .control-label {
+            width: 150px;
+            font-size: 14px;
+        }
+        
+        .control-slider {
+            flex: 1;
+            margin: 0 10px;
+        }
+        
+        .control-value {
+            width: 40px;
+            text-align: center;
+            font-size: 12px;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+        }
+        
+        button {
+            background-color: #444;
+            color: white;
+            border: 1px solid #666;
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        
+        button:hover {
+            background-color: #555;
+        }
+        
+        .connection-status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            text-align: center;
+            font-weight: bold;
+        }
+        
+        .connected {
+            background-color: #006400;
+        }
+        
+        .disconnected {
+            background-color: #8B0000;
+        }
+        
+        .device-selector {
+            margin: 10px 0;
+        }
+        
+        select {
+            background-color: #444;
+            color: white;
+            border: 1px solid #666;
+            padding: 5px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Fantom MIDI Controller (Electron)</h1>
+        
+        <div class="panel">
+            <div class="connection-status disconnected" id="connectionStatus">
+                DISCONNECTED
+            </div>
+            
+            <div class="device-selector">
+                <label for="midiOutput">MIDI Output:</label>
+                <select id="midiOutput">
+                    <option value="">-- Select Output --</option>
+                </select>
+                <button onclick="connectMidi()">Connect</button>
+                <button onclick="disconnectMidi()">Disconnect</button>
+                <button onclick="listMidiPorts()">Refresh Ports</button>
+            </div>
+            
+            <div class="device-selector">
+                <label for="deviceId">Device ID:</label>
+                <select id="deviceId">
+                    <option value="16">Panel ID 16 (0x10)</option>
+                    <option value="17" selected>Panel ID 17 (0x11)</option>
+                    <option value="18">Panel ID 18 (0x12)</option>
+                    <option value="19">Panel ID 19 (0x13)</option>
+                    <option value="20">Panel ID 20 (0x14)</option>
+                    <option value="21">Panel ID 21 (0x15)</option>
+                    <option value="22">Panel ID 22 (0x16)</option>
+                    <option value="23">Panel ID 23 (0x17)</option>
+                </select>
+            </div>
+            
+            <div class="device-selector">
+                <label for="zoneSelect">Zone (Track):</label>
+                <select id="zoneSelect">
+                    <option value="zone1">Zone 1 (MIDI 1)</option>
+                    <option value="zone2">Zone 2 (MIDI 2)</option>
+                    <option value="zone3">Zone 3 (MIDI 3)</option>
+                    <option value="zone4">Zone 4 (MIDI 4)</option>
+                    <option value="zone5">Zone 5 (MIDI 5)</option>
+                    <option value="zone6">Zone 6 (MIDI 6)</option>
+                    <option value="zone7">Zone 7 (MIDI 7)</option>
+                    <option value="zone8">Zone 8 (MIDI 8)</option>
+                    <option value="zone9">Zone 9 (MIDI 9)</option>
+                    <option value="zone10">Zone 10 (MIDI 10)</option>
+                    <option value="zone11">Zone 11 (MIDI 11)</option>
+                    <option value="zone12">Zone 12 (MIDI 12)</option>
+                    <option value="zone13">Zone 13 (MIDI 13)</option>
+                    <option value="zone14">Zone 14 (MIDI 14)</option>
+                    <option value="zone15">Zone 15 (MIDI 15)</option>
+                    <option value="zone16">Zone 16 (MIDI 16)</option>
+                </select>
+                
+                <label for="partialSelect">Partial:</label>
+                <select id="partialSelect">
+                    <option value="partial1">Partial 1</option>
+                    <option value="partial2">Partial 2</option>
+                    <option value="partial3">Partial 3</option>
+                    <option value="partial4">Partial 4</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <h2>Filter Controls</h2>
+            <div class="control-group">
+                <div class="control-label">Cutoff</div>
+                <div class="control-slider">
+                    <input type="range" id="filterCutoff" min="0" max="127" value="64" 
+                           oninput="sendParameter('filterCutoff', parseInt(this.value))">
+                </div>
+                <div class="control-value" id="filterCutoffValue">64</div>
+            </div>
+            
+            <div class="control-group">
+                <div class="control-label">Resonance</div>
+                <div class="control-slider">
+                    <input type="range" id="filterRes" min="0" max="127" value="64" 
+                           oninput="sendParameter('filterRes', parseInt(this.value))">
+                </div>
+                <div class="control-value" id="filterResValue">64</div>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <h2>LFO Controls</h2>
+            <div class="control-group">
+                <div class="control-label">LFO1 Depth</div>
+                <div class="control-slider">
+                    <input type="range" id="lfo1Depth" min="0" max="127" value="64" 
+                           oninput="sendParameter('lfo1Depth', parseInt(this.value))">
+                </div>
+                <div class="control-value" id="lfo1DepthValue">64</div>
+            </div>
+            
+            <div class="control-group">
+                <div class="control-label">LFO1 Rate</div>
+                <div class="control-slider">
+                    <input type="range" id="lfo1Rate" min="0" max="127" value="64" 
+                           oninput="sendParameter('lfo1Rate', parseInt(this.value))">
+                </div>
+                <div class="control-value" id="lfo1RateValue">64</div>
+            </div>
+            
+            <div class="control-group">
+                <div class="control-label">LFO2 Depth</div>
+                <div class="control-slider">
+                    <input type="range" id="lfo2Depth" min="0" max="127" value="64" 
+                           oninput="sendParameter('lfo2Depth', parseInt(this.value))">
+                </div>
+                <div class="control-value" id="lfo2DepthValue">64</div>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <h2>Pitch Controls</h2>
+            <div class="control-group">
+                <div class="control-label">Coarse Tune</div>
+                <div class="control-slider">
+                    <input type="range" id="coarseTune" min="16" max="112" value="64" 
+                           oninput="sendParameter('coarseTune', parseInt(this.value))">
+                </div>
+                <div class="control-value" id="coarseTuneValue">64</div>
+            </div>
+            
+            <div class="control-group">
+                <div class="control-label">Fine Tune</div>
+                <div class="control-slider">
+                    <input type="range" id="fineTune" min="14" max="114" value="64" 
+                           oninput="sendParameter('fineTune', parseInt(this.value))">
+                </div>
+                <div class="control-value" id="fineTuneValue">64</div>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <h2>Partial Level and Pan</h2>
+            <p>Select a specific partial using the dropdown above to control its parameters</p>
+            <div class="control-group">
+                <div class="control-label">Partial Level</div>
+                <div class="control-slider">
+                    <input type="range" id="partialLevel" min="0" max="127" value="100" 
+                           oninput="sendParameter('partialLevel', parseInt(this.value))">
+                </div>
+                <div class="control-value" id="partialLevelValue">100</div>
+            </div>
+            
+            <div class="control-group">
+                <div class="control-label">Partial Pan</div>
+                <div class="control-slider">
+                    <input type="range" id="partialPan" min="0" max="127" value="64" 
+                           oninput="sendParameter('partialPan', parseInt(this.value))">
+                </div>
+                <div class="control-value" id="partialPanValue">64</div>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <h2>Envelope Controls</h2>
+            <div class="control-group">
+                <div class="control-label">Pitch Env Depth</div>
+                <div class="control-slider">
+                    <input type="range" id="pitchEnvDepth" min="28" max="228" value="128" 
+                           oninput="sendParameter('pitchEnvDepth', parseInt(this.value))">
+                </div>
+                <div class="control-value" id="pitchEnvDepthValue">128</div>
+            </div>
+            
+            <div class="control-group">
+                <div class="control-label">TVF Env Depth</div>
+                <div class="control-slider">
+                    <input type="range" id="tvfEnvDepth" min="0" max="127" value="64" 
+                           oninput="sendParameter('tvfEnvDepth', parseInt(this.value))">
+                </div>
+                <div class="control-value" id="tvfEnvDepthValue">64</div>
+            </div>
+            
+            <div class="control-group">
+                <div class="control-label">TVA Env Time1</div>
+                <div class="control-slider">
+                    <input type="range" id="tvaEnvTime1" min="0" max="1023" value="200" 
+                           oninput="sendParameter('tvaEnvTime1', parseInt(this.value))">
+                </div>
+                <div class="control-value" id="tvaEnvTime1Value">200</div>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <h2>Vibrato Controls</h2>
+            <div class="control-group">
+                <div class="control-label">Vibrato Rate</div>
+                <div class="control-slider">
+                    <input type="range" id="vibratoRate" min="28" max="228" value="128" 
+                           oninput="sendParameter('vibratoRate', parseInt(this.value))">
+                </div>
+                <div class="control-value" id="vibratoRateValue">128</div>
+            </div>
+            
+            <div class="control-group">
+                <div class="control-label">Vibrato Depth</div>
+                <div class="control-slider">
+                    <input type="range" id="vibratoDepth" min="28" max="228" value="128" 
+                           oninput="sendParameter('vibratoDepth', parseInt(this.value))">
+                </div>
+                <div class="control-value" id="vibratoDepthValue">128</div>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <h2>Miscellaneous Controls</h2>
+            <div class="control-group">
+                <div class="control-label">Partial Chorus</div>
+                <div class="control-slider">
+                    <input type="range" id="chorusSend" min="0" max="127" value="0"
+                           oninput="sendParameter('chorusSend', parseInt(this.value))">
+                </div>
+                <div class="control-value" id="chorusSendValue">0</div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">Partial Reverb</div>
+                <div class="control-slider">
+                    <input type="range" id="reverbSend" min="0" max="127" value="0"
+                           oninput="sendParameter('reverbSend', parseInt(this.value))">
+                </div>
+                <div class="control-value" id="reverbSendValue">0</div>
+            </div>
+        </div>
+        
+        <!-- Debug Log Panel -->
+        <div class="panel" id="debugPanel" style="display:block;">
+            <h2>Debug Log</h2>
+            <div id="debugLog" style="height: 200px; overflow-y: scroll; background-color: #000; color: #0f0; font-family: monospace; font-size: 12px; padding: 10px; border: 1px solid #555; white-space: pre-wrap;"></div>
+            <button onclick="clearDebugLog()" style="margin-top: 5px;">Clear Log</button>
+            <button onclick="toggleDebugLog()" style="margin-top: 5px;">Hide/Show</button>
+        </div>
+    </div>
+
+    <script>
+        const easymidi = require('easymidi'); // This will work in Electron environment
+
+        // MIDI-related variables
+        let midiOutput = null;
+
+        // Base addresses for different zones and partials
+        const BASE_ADDRESSES = {
+            'zone1': 0x10,  // Zone 1 (MIDI channel 1)
+            'zone2': 0x11,  // Zone 2 (MIDI channel 2)
+            'zone3': 0x12,  // Zone 3 (MIDI channel 3)
+            'zone4': 0x13,  // Zone 4 (MIDI channel 4)
+            'zone5': 0x14,  // Zone 5 (MIDI channel 5)
+            'zone6': 0x15,  // Zone 6 (MIDI channel 6)
+            'zone7': 0x16,  // Zone 7 (MIDI channel 7)
+            'zone8': 0x17,  // Zone 8 (MIDI channel 8)
+            'zone9': 0x18,  // Zone 9 (MIDI channel 9)
+            'zone10': 0x19, // Zone 10 (MIDI channel 10)
+            'zone11': 0x1A, // Zone 11 (MIDI channel 11)
+            'zone12': 0x1B, // Zone 12 (MIDI channel 12)
+            'zone13': 0x1C, // Zone 13 (MIDI channel 13)
+            'zone14': 0x1D, // Zone 14 (MIDI channel 14)
+            'zone15': 0x1E, // Zone 15 (MIDI channel 15)
+            'zone16': 0x1F  // Zone 16 (MIDI channel 16)
+        };
+
+        // Parameter offset mapping
+        const PARAMETER_OFFSETS = {
+            'filterCutoff': [0x20, 0x01],
+            'filterRes': [0x20, 0x02],
+            'lfo1Depth': [0x24, 0x01],
+            'lfo1Rate': [0x24, 0x00],
+            'lfo2Depth': [0x24, 0x05],
+            'lfo2Rate': [0x24, 0x04],
+            'lfo3Depth': [0x24, 0x09],
+            'lfo4Depth': [0x24, 0x0D],
+            'coarseTune': [0x30, 0x01],
+            'fineTune': [0x30, 0x02],
+            'partialLevel': [0x30, 0x00],
+            'partialPan': [0x30, 0x07],
+            'partial1Level': [0x30, 0x00],
+            'partial1Pan': [0x30, 0x07],
+            'partial2Level': [0x31, 0x00],
+            'partial2Pan': [0x31, 0x07],
+            'partial3Level': [0x32, 0x00],
+            'partial3Pan': [0x32, 0x07],
+            'partial4Level': [0x33, 0x00],
+            'partial4Pan': [0x33, 0x07],
+            'chorusSend': [0x30, 0x14],
+            'reverbSend': [0x30, 0x15],
+            'tvfCutoff': [0x30, 0x35],
+            'tvfResonance': [0x30, 0x40],
+            'pitchEnvDepth': [0x28, 0x01],
+            'pitchEnvTime1': [0x28, 0x0B],
+            'tvfEnvDepth': [0x2C, 0x00],
+            'tvaEnvTime1': [0x30, 0x07],
+            'vibratoRate': [0x30, 0x51],
+            'vibratoDepth': [0x30, 0x53]
+        };
+
+        // Roland constants
+        const ROLAND_MANUFACTURER_ID = 0x41;
+        const FANTOM_MODEL_ID = [0x00, 0x00, 0x00, 0x5B];
+        const COMMAND_DT1 = 0x12;
+
+        // Initialize the page
+        document.addEventListener('DOMContentLoaded', function() {
+            listMidiPorts();
+            updateAllValues();
+        });
+
+        // Update all value displays to match slider positions
+        function updateAllValues() {
+            const controls = [
+                'filterCutoff', 'filterRes', 'lfo1Depth', 'lfo1Rate', 'lfo2Depth',
+                'coarseTune', 'fineTune', 'partialLevel', 'partialPan', 'chorusSend', 'reverbSend',
+                'pitchEnvDepth', 'tvfEnvDepth', 'tvaEnvTime1', 'vibratoRate', 'vibratoDepth'
+            ];
+
+            controls.forEach(controlId => {
+                const slider = document.getElementById(controlId);
+                const valueDisplay = document.getElementById(controlId + 'Value');
+                if (slider && valueDisplay) {
+                    valueDisplay.textContent = slider.value;
+                }
+            });
+        }
+
+        // Calculate checksum for SysEx message
+        function calculateChecksum(addressBytes, dataBytes) {
+            let sum = 0;
+            [...addressBytes, ...dataBytes].forEach(byte => {
+                sum += byte;
+            });
+            let checksum = (0x80 - (sum % 0x80)) % 0x80;
+            return checksum;
+        }
+
+        // Send a parameter change via MIDI SysEx
+        function sendParameter(parameterName, value) {
+            console.log("sendParameter called with:", parameterName, value);
+            
+            if (!midiOutput) {
+                console.error("MIDI output not connected");
+                addToDebugLog("MIDI output not connected");
+                return;
+            }
+
+            // Get current zone and partial selection
+            const selectedZone = document.getElementById('zoneSelect').value || 'zone1';
+            const selectedPartial = document.getElementById('partialSelect').value || 'partial1';
+
+            // Handle partial-specific parameter names
+            let paramName = parameterName;
+            if (paramName === 'partialLevel' || paramName === 'partialPan') {
+                // If the parameter name is generic, create the specific parameter name
+                paramName = paramName.replace('partial', selectedPartial);
+            }
+
+            console.log("Looking for parameter: ", paramName);
+            
+            const baseAddress = BASE_ADDRESSES[selectedZone];
+            const paramOffset = PARAMETER_OFFSETS[paramName];
+
+            if (baseAddress === undefined) {
+                const errorMsg = "Unknown zone: " + selectedZone;
+                console.error(errorMsg);
+                addToDebugLog(errorMsg);
+                return;
+            }
+            
+            if (!paramOffset) {
+                const errorMsg = "Unknown parameter: " + paramName;
+                console.error(errorMsg);
+                addToDebugLog(errorMsg);
+                return;
+            }
+
+            // Update the value display
+            const valueDisplay = document.getElementById(parameterName + 'Value');
+            if (valueDisplay) {
+                valueDisplay.textContent = value;
+            }
+
+            // Construct the full address
+            const addressBytes = [0x02, baseAddress, ...paramOffset];
+            const dataBytes = [value];
+            const checksum = calculateChecksum(addressBytes, dataBytes);
+
+            // Get device ID from the selector
+            const deviceId = parseInt(document.getElementById('deviceId').value);
+            const deviceByte = 0x10 + (deviceId - 16); // Panel ID 16 = 0x10, etc.
+
+            // SysEx Format: F0 41 [DevID] 00 00 00 5B 12 [Addr] [Data] [Checksum] F7
+            const sysexMessage = [
+                0xF0, // SysEx Start
+                ROLAND_MANUFACTURER_ID,
+                deviceByte,
+                ...FANTOM_MODEL_ID,
+                COMMAND_DT1,
+                ...addressBytes,
+                dataBytes[0],
+                checksum,
+                0xF7 // SysEx End
+            ];
+
+            // Send the SysEx message using easymidi's sysex method
+            try {
+                midiOutput.send('sysex', sysexMessage);
+            } catch(e) {
+                const errorLog = `Error sending SysEx message: ${e.message}`;
+                console.error(errorLog);
+                addToDebugLog(errorLog);
+            }
+
+            // Log the message to the debug window
+            const logMessage = `Sent parameter ${paramName} to ${selectedZone} ${selectedPartial}: ${value}, Device ID: 0x${deviceByte.toString(16)}, Message: ${sysexMessage.map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ')}`;
+            console.log(logMessage);
+            addToDebugLog(logMessage);
+        }
+
+        // List available MIDI ports
+        function listMidiPorts() {
+            const outputSelect = document.getElementById('midiOutput');
+            outputSelect.innerHTML = '<option value="">-- Select Output --</option>';
+
+            const outputs = easymidi.getOutputs();
+            outputs.forEach((port, index) => {
+                const option = document.createElement('option');
+                option.value = port;
+                option.textContent = port;
+                outputSelect.appendChild(option);
+            });
+        }
+
+        // Connect to selected MIDI output
+        function connectMidi() {
+            const outputName = document.getElementById('midiOutput').value;
+            if (!outputName) {
+                alert("Please select a MIDI output port");
+                return;
+            }
+
+            try {
+                midiOutput = new easymidi.Output(outputName);
+                document.getElementById('connectionStatus').textContent = "CONNECTED: " + outputName;
+                document.getElementById('connectionStatus').className = "connection-status connected";
+                console.log("Connected to MIDI output:", outputName);
+                addToDebugLog("Connected to: " + outputName);
+            } catch (error) {
+                console.error("Error connecting to MIDI output:", error);
+                alert("Could not connect to MIDI output: " + error.message);
+            }
+        }
+
+        // Disconnect from MIDI output
+        function disconnectMidi() {
+            if (midiOutput) {
+                midiOutput.close();
+                midiOutput = null;
+            }
+            document.getElementById('connectionStatus').textContent = "DISCONNECTED";
+            document.getElementById('connectionStatus').className = "connection-status disconnected";
+            console.log("Disconnected from MIDI output");
+            addToDebugLog("Disconnected from MIDI output");
+        }
+
+        // Debug log functions
+        function addToDebugLog(message) {
+            const debugLog = document.getElementById('debugLog');
+            const timestamp = new Date().toLocaleTimeString();
+            debugLog.innerHTML += `[${timestamp}] ${message}\n`;
+            debugLog.scrollTop = debugLog.scrollHeight; // Auto-scroll to bottom
+        }
+
+        function clearDebugLog() {
+            const debugLog = document.getElementById('debugLog');
+            debugLog.innerHTML = '';
+        }
+
+        function toggleDebugLog() {
+            const debugPanel = document.getElementById('debugPanel');
+            if (debugPanel.style.display === 'none') {
+                debugPanel.style.display = 'block';
+            } else {
+                debugPanel.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>
