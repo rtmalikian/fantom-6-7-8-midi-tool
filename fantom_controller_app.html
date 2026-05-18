@@ -452,6 +452,13 @@
                 return;
             }
 
+            if (!Number.isInteger(value) || value < 0 || value > 127) {
+                const errorMsg = "Invalid MIDI data value. Expected an integer from 0 to 127.";
+                console.error(errorMsg);
+                addToDebugLog(errorMsg);
+                return;
+            }
+
             // Get current zone and partial selection
             const selectedZone = document.getElementById('zoneSelect').value || 'zone1';
             const selectedPartial = document.getElementById('partialSelect').value || 'partial1';

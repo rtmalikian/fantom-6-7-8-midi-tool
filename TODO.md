@@ -22,7 +22,7 @@
 - [ ] Replace easymidi dependency with Web MIDI API for browser compatibility
 - [ ] Add TypeScript support for better code maintainability
 - [ ] Implement proper error handling and recovery
-- [ ] Add parameter validation to prevent invalid values
+- [x] Add parameter validation to prevent invalid values (Electron GUI rejects out-of-range MIDI data bytes before sending SysEx)
 - [ ] Create a proper state management system
 - [ ] Add logging and debugging utilities
 - [ ] Implement proper testing framework (unit and integration tests)
